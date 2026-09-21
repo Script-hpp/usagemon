@@ -98,7 +98,7 @@ Right-click the widget → **Configure usagemon…** → **General**:
 | --- | --- | --- |
 | Agent / Service | `Claude Code` | Which agent's usage to monitor: `Claude Code`, `Cline`, `Antigravity`, or `All` (all three side by side) |
 | Data source | Automatic | `Automatic` (OAuth API, then CLI), `OAuth API only`, or `CLI only` *(Claude Code only; Cline and Antigravity are API-only)* |
-| Claude command | `claude` | Path/name of the `claude` binary (used by the CLI source) |
+| Claude command | `claude` | Path/name of the `claude` binary (used by the CLI source). `~/.local/bin` is added to `PATH` automatically, so the native installer location works out of the box |
 | Poll interval (seconds) | `120` | How often to refresh (min 60; the source is rate-limited) |
 | Warn threshold (%) | `75` | Usage at which the readout turns yellow (when no API severity) |
 | Critical threshold (%) | `90` | Usage at which the readout turns red (when no API severity) |

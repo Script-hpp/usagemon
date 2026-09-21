@@ -358,9 +358,13 @@ PlasmoidItem {
     }
 
     // Login shell so we pick up a `claude` installed in ~/.local/bin etc.
+    // A non-interactive login shell skips ~/.bashrc, where ~/.local/bin (the
+    // native installer's location) is often added, so prepend it explicitly.
     function cliCommand() {
         const command = plasmoid.configuration.claudeCommand || "claude"
-        return "bash -lc " + JSON.stringify(command + " -p /usage")
+        // Single-quoted so the outer sh doesn't expand $PATH before the login shell has built it.
+        const script = 'export PATH="$HOME/.local/bin:$PATH"; ' + command + " -p /usage"
+        return "bash -lc '" + script.replace(/'/g, "'\\''") + "'"
     }
 
     function applyClaude(parsed, source) {
