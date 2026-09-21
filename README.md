@@ -84,6 +84,12 @@ cd usagemon
 Then right-click your panel → **Add Widgets…** → search for **usagemon** and
 add it.
 
+> [!IMPORTANT]
+> **After installing or updating, log out and back in (or reboot).** Plasma keeps
+> the old widget code loaded in memory, so just re-adding the widget or running
+> `plasmashell --replace` is not always enough. If you still see an old error
+> such as `bash: claude: command not found` after an update, this is why.
+
 ## Uninstall
 
 ```sh
