@@ -16,6 +16,7 @@ Every service is reduced to the same shape, so the widget has one code path:
         {
           "id": "claude",     # matches an id in the widget's item catalog
           "model": "Opus 5.5",
+          "plan": "",         # subscription plan, when the service reports one
           "limits": [
             {"label": "Session", "kind": "session", "percent": 2,
              "resetsAt": 1765033199000, "resetsText": "", "severity": "normal"}
@@ -166,7 +167,31 @@ def pretty_model(raw):
     if raw == "default":
         return "Default"
     name = raw.rsplit("/", 1)[-1]
+    # OpenAI ids: "gpt-5.5-codex" -> "GPT-5.5-Codex", "o4-mini" -> "o4-mini".
+    if re.match(r"^gpt-", name, re.I):
+        return "-".join(p.upper() if p.lower() == "gpt" else p[:1].upper() + p[1:] for p in name.split("-"))
+    if re.match(r"^o\d", name):  # OpenAI o-series stay lowercase
+        return name
     return name[:1].upper() + name[1:]
+
+
+def codex_model(home):
+    """The model set in Codex's config.toml (top-level `model = "..."`)."""
+    path = os.path.join(home, "config.toml")
+    try:
+        import tomllib
+        with open(path, "rb") as f:
+            model = tomllib.load(f).get("model")
+    except ImportError:  # Python < 3.11: read just that one key
+        try:
+            with open(path) as f:
+                m = re.search(r'^\s*model\s*=\s*"([^"]+)"', f.read().split("\n[", 1)[0], re.M)
+            model = m.group(1) if m else None
+        except OSError:
+            model = None
+    except Exception:
+        model = None
+    return pretty_model(model) if isinstance(model, str) else ""
 
 
 # --------------------------------------------------------------------------
@@ -690,9 +715,10 @@ def fetch_codex(args):
             limits += codex_limits(extra.get("rate_limit"), prefix=name)
     if not limits:
         raise FetchError("No usable limits in Codex usage response")
+    # The usage endpoint only knows the plan; the model comes from Codex's config.
     plan = data.get("plan_type").strip() if isinstance(data.get("plan_type"), str) else ""
-    model = ("ChatGPT " + plan.replace("_", " ").title()) if plan and plan != "unknown" else ""
-    return "api", [{"id": "codex", "model": model, "limits": limits}]
+    plan = plan.replace("_", " ").title() if plan and plan != "unknown" else ""
+    return "api", [{"id": "codex", "model": codex_model(home), "plan": plan, "limits": limits}]
 
 
 FETCHERS = {"codex": fetch_codex, "claude": fetch_claude, "cline": fetch_cline,

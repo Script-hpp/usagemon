@@ -84,6 +84,7 @@ PlasmoidItem {
                 icon: meta.icon,
                 modelIcon: meta.modelIcon,
                 model: data ? (data.model || "") : "",
+                plan: data ? (data.plan || "") : "",
                 limits: data ? data.limits : [],
                 hasData: !!data && data.limits.length > 0,
                 busy: !!st.busy,
@@ -217,7 +218,8 @@ PlasmoidItem {
             let next = Object.assign({}, root.itemData)
             Catalog.ITEMS.forEach(it => { if (it.service === service) delete next[it.id] })
             ;(res.items || []).forEach(it => {
-                next[it.id] = { model: it.model || "", limits: it.limits || [], updatedMs: now }
+                next[it.id] = { model: it.model || "", plan: it.plan || "",
+                                limits: it.limits || [], updatedMs: now }
             })
             root.itemData = next
             root.patchSvc(service, {

@@ -198,7 +198,9 @@ CLI's own ChatGPT login from `~/.codex/auth.json` (or `$CODEX_HOME`):
 itself uses for its limits (see `codex-rs/backend-client` in
 [openai/codex](https://github.com/openai/codex)). The primary window
 (5 hours) and secondary window (weekly) become Session and Week; any
-model-specific limits are added in the popup. usagemon never refreshes or
+model-specific limits are added in the popup. The endpoint only reports
+your plan (shown as "Plan: Plus" etc.); the model shown next to it is the
+`model` set in Codex's own `config.toml`, if any. usagemon never refreshes or
 writes Codex's login: if the token has expired, run `codex` once and it will
 refresh it. This endpoint is undocumented and may change.
 

@@ -33,7 +33,7 @@ ColumnLayout {
             }
 
             RowLayout {
-                visible: !!full.item && full.item.model.length > 0
+                visible: !!full.item && (full.item.model.length > 0 || full.item.plan.length > 0)
                 spacing: Kirigami.Units.smallSpacing / 2
                 Layout.fillWidth: true
 
@@ -44,7 +44,13 @@ ColumnLayout {
                     sourceSize.height: Kirigami.Units.iconSizes.small
                 }
                 PlasmaComponents3.Label {
-                    text: full.item ? i18n("Model: %1", full.item.model) : ""
+                    text: {
+                        if (!full.item) return ""
+                        let parts = []
+                        if (full.item.model.length > 0) parts.push(i18n("Model: %1", full.item.model))
+                        if (full.item.plan.length > 0) parts.push(i18n("Plan: %1", full.item.plan))
+                        return parts.join(" · ")
+                    }
                     opacity: 0.7
                     font: Kirigami.Theme.smallFont
                     Layout.fillWidth: true
