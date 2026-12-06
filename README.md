@@ -17,25 +17,26 @@ quota, and OpenCode Go), and for each one, which of its limits the panel shows
 (e.g. Claude Code's 5-hour and weekly usage, but only Gemini's weekly usage).
 
 <p align="center">
-  <img src="images/usagemon_bar.png" alt="Panel readout" height="40">
+  <img src="images/usagemon_bar.png" alt="Panel readout for one item: Claude Code's 5-hour and weekly usage" height="40">
   &nbsp;&nbsp;
-  <img src="images/all_models.png" alt="Panel readout in All mode (Claude + Cline + Antigravity)" height="40">
+  <img src="images/all_models.png" alt="Panel readout for several items: Claude Code and Codex (5-hour + week), Gemini (week only), Cline (5-hour only)" height="40">
 </p>
 
 <p align="center">
   <img src="images/full_wide.png" alt="Claude Code usage popup (wider layout, with countdown + absolute reset time)" width="380">
+  &nbsp;&nbsp;
+  <img src="images/codex.png" alt="Codex usage popup (normal layout), with a per-model limit" width="260">
 </p>
 
-<p align="center">
-  <img src="images/cline.png" alt="Cline usage popup" width="330">
-  &nbsp;&nbsp;
-  <img src="images/antigravity_full.png" alt="Antigravity usage popup" width="330">
-</p>
+<p align="center"><sub>Screenshots use made-up numbers.</sub></p>
 
 <details>
 <summary>Settings dialog</summary>
 <p align="center">
-  <img src="images/settings.png" alt="usagemon settings dialog" width="600">
+  <img src="images/settings.png" alt="usagemon settings: General page, picking items and which limits each shows in the panel" width="600">
+</p>
+<p align="center">
+  <img src="images/settings_appearance.png" alt="usagemon settings: Appearance page" width="460">
 </p>
 </details>
 
