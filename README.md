@@ -28,8 +28,6 @@ quota, and OpenCode Go), and for each one, which of its limits the panel shows
   <img src="images/codex.png" alt="Codex usage popup (normal layout), with a per-model limit" width="260">
 </p>
 
-<p align="center"><sub>Screenshots use made-up numbers.</sub></p>
-
 <details>
 <summary>Settings dialog</summary>
 <p align="center">
