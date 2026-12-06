@@ -23,7 +23,8 @@ ColumnLayout {
         void nowMs   // depend on the clock so this re-evaluates each tick
         if (resetsAt <= 0) return ""
         let diff = resetsAt - (nowMs > 0 ? nowMs : Date.now())
-        if (diff <= 0) return i18n("soon")
+        if (diff <= 0) return ""
+        if (diff < 60000) return i18n("<1m")
         let mins = Math.floor(diff / 60000)
         let d = Math.floor(mins / 1440); mins -= d * 1440
         let h = Math.floor(mins / 60); mins -= h * 60
@@ -36,6 +37,9 @@ ColumnLayout {
     // Wide popup: countdown plus the absolute time.
     readonly property string resetText: {
         void nowMs
+        if (resetsAt > 0 && resetsAt <= (nowMs > 0 ? nowMs : Date.now())) {
+            return i18n("· resets soon")
+        }
         if (countdown.length === 0) {
             return shortResets.length > 0 ? i18n("· resets %1", shortResets) : ""
         }

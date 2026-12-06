@@ -3,14 +3,16 @@
 [![Available on the KDE Store](https://img.shields.io/badge/KDE%20Store-usagemon-blue)](https://store.kde.org/p/2365234/)
 
 A KDE Plasma 6 panel widget that shows your [Claude Code](https://claude.com/claude-code),
-[Cline](https://cline.bot), or [Antigravity](https://antigravity.google/) (`agy`) subscription
-usage (session and weekly rate limits) at a glance, so you don't have to type
-`/usage` in a terminal every time.
+[Cline](https://cline.bot), [Antigravity](https://antigravity.google/) (`agy`) and
+[OpenCode Go](https://opencode.ai/go) subscription usage (session, weekly and
+other rate limits) at a glance, so you don't have to type `/usage` in a terminal
+every time.
 
 It reads your usage in the background and shows a compact, color-coded readout
 in your panel. Click it for a popup with the full breakdown and reset times.
-Pick which agent to monitor in the widget's settings, or pick **All** to watch
-all three at once.
+In the widget's settings, tick exactly the items you want listed: any mix of
+Claude Code, Cline, Antigravity's Gemini quota, Antigravity's Claude + GPT
+quota, and OpenCode Go.
 
 <p align="center">
   <img src="images/usagemon_bar.png" alt="Panel readout" height="40">
@@ -52,20 +54,27 @@ all three at once.
 - **Active model**: reads your configured model from `~/.claude/settings.json`
   (or the active quota group for Antigravity) and shows it, with its brand
   icon, in the popup header and tooltip.
-- **All mode**: watch Claude Code, Cline, and Antigravity side by side. The
-  panel shows one indicator per service; click it to cycle through their
-  details in the popup.
+- **Pick what's listed**: any combination of Claude Code, Cline, Antigravity
+  (Gemini and Claude + GPT quotas separately) and OpenCode Go. With several
+  items, the panel shows one indicator each; click one to open its details
+  (click it again to close), or switch between them in the popup.
+- **Gentle on rate limits**: every service is polled on its own schedule and
+  backs off on errors, so one failing source never makes the others refetch.
 - **Auto refresh** on a configurable interval, plus manual refresh
   (middle-click the panel item, the popup's refresh button, or the context menu).
 
 ## Requirements
 
-- KDE Plasma 6
-- [Claude Code](https://claude.com/claude-code), [Cline](https://cline.bot), and/or
-  [Antigravity](https://antigravity.google/)'s `agy` CLI installed and logged in.
-  usagemon reuses that existing login; you don't authenticate separately.
-  Choose which one(s) to monitor in the widget settings. Antigravity also needs
-  `lsof` on `PATH`.
+- KDE Plasma 6 and `python3` (used by the bundled fetch script)
+- Whichever of these you want to monitor, installed and logged in. usagemon
+  reuses that existing login; you don't authenticate separately.
+  - [Claude Code](https://claude.com/claude-code)
+  - [Cline](https://cline.bot)'s CLI
+  - [Antigravity](https://antigravity.google/)'s `agy` CLI, recent enough to
+    have `agy usage`
+  - [OpenCode](https://opencode.ai) with an OpenCode Go subscription: connect
+    it in `opencode` (`/connect` → OpenCode Go), or set `OPENCODE_GO_API_KEY`.
+    The key needs the `usage:read` permission (opencode.ai console → API keys).
 
 ## Install
 
@@ -102,8 +111,8 @@ Right-click the widget → **Configure usagemon…** → **General**:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| Agent / Service | `Claude Code` | Which agent's usage to monitor: `Claude Code`, `Cline`, `Antigravity`, or `All` (all three side by side) |
-| Data source | Automatic | `Automatic` (OAuth API, then CLI), `OAuth API only`, or `CLI only` *(Claude Code only; Cline and Antigravity are API-only)* |
+| Show usage for | Claude Code | Tick any of `Claude Code`, `Cline`, `Antigravity · Gemini`, `Antigravity · Claude + GPT`, `OpenCode Go` (at least one). Settings from before 1.1 are carried over |
+| Claude Code source | Automatic | `Automatic` (OAuth API, then CLI), `OAuth API only`, or `CLI only` *(Claude Code only)* |
 | Claude command | `claude` | Path/name of the `claude` binary (used by the CLI source). `~/.local/bin` is added to `PATH` automatically, so the native installer location works out of the box |
 | Poll interval (seconds) | `120` | How often to refresh (min 60; the source is rate-limited) |
 | Warn threshold (%) | `75` | Usage at which the readout turns yellow (when no API severity) |
@@ -114,98 +123,89 @@ Right-click the widget → **Configure usagemon…** → **General**:
 
 ## How it works
 
-There is no public Anthropic API for Claude Code's subscription rate limits
-(session %, week %). usagemon gets them the same way the CLI itself does, with a
-two-tier, **privacy-first** approach:
+Everything is fetched by one bundled script,
+[`usagemon_fetch.py`](package/contents/ui/usagemon_fetch.py), run once per
+service (`usagemon_fetch.py claude|cline|antigravity|opencode`). It prints
+the same normalized JSON for every service, so you can also run it by hand
+to see exactly what the widget sees.
 
-1. **OAuth API (primary).** A small bundled script
-   ([`fetch-usage.sh`](package/contents/ui/fetch-usage.sh)) reads the OAuth
-   access token from Claude Code's own credentials file and calls
-   `GET https://api.anthropic.com/api/oauth/usage`, the exact endpoint the
-   `claude` CLI uses internally. The JSON response is parsed in
-   [`UsageApi.js`](package/contents/ui/UsageApi.js).
-2. **CLI (fallback).** If the API is unavailable (no token, offline, rate
-   limited), it falls back to running `claude -p "/usage"` and parsing the text
-   output ([`UsageParser.js`](package/contents/ui/UsageParser.js)).
+### Claude Code
+
+There is no public Anthropic API for Claude Code's subscription rate limits
+(session %, week %). usagemon gets them the same way the CLI itself does:
+
+1. **OAuth API (primary).** The OAuth access token is read from Claude Code's
+   own credentials file (`~/.claude/.credentials.json`, `claudeAiOauth`) and
+   used for `GET https://api.anthropic.com/api/oauth/usage`, the endpoint the
+   `claude` CLI uses internally. An expired token is not sent; the CLI
+   fallback runs instead (and refreshes the login as a side effect).
+2. **CLI (fallback).** If the API is unavailable (no token, expired token,
+   offline, rate limited), it runs `claude -p /usage` and parses the text.
 
 You choose the mode in the settings (Automatic / API only / CLI only).
 
 ### Cline support
 
-When **Agent / Service** is set to **Cline**, the widget switches to Cline's own
-usage endpoint. There is no public Cline API for rate limits either, so usagemon
-again reuses the existing local Cline login:
+There is no public Cline API for rate limits either, so usagemon reuses the
+existing local Cline login: it reads `~/.cline/data/settings/providers.json`
+(the file Cline's CLI itself writes) and takes the access token of the
+last-used provider (`providers.<name>.settings.auth.accessToken`), falling
+back to any other configured provider with a still-valid token. That works
+whichever Cline provider you're on (native "API" credits, Cline Pass, or
+another one), since they share the same account-wide endpoint:
+`GET https://api.cline.bot/api/v1/users/me/plan/usage-limits`. The
+`five_hour`, `weekly` and `monthly` limits are shown. Cline has no CLI
+usage command, so if the API is unavailable the widget shows the last known
+values and retries.
 
-1. **Cline usage API (ClinePass and API).** A bundled script
-   ([`fetch-cline-usage.sh`](package/contents/ui/fetch-cline-usage.sh) +
-   [`fetch_cline_usage.py`](package/contents/ui/fetch_cline_usage.py)) reads
-   `~/.cline/data/settings/providers.json` (the file Cline's CLI itself writes)
-   and picks the access token from the last-used provider entry
-   (`providers.<name>.settings.auth.accessToken`), falling back to any other
-   configured provider with a still-valid token. This works the same regardless
-   of which Cline provider you're actually on (native "API" credits, Cline Pass,
-   or any other provider Cline lets you configure), since they all share the
-   same token shape and the same account-wide usage-limits endpoint. It then calls
-   `GET https://api.cline.bot/api/v1/users/me/plan/usage-limits`. The JSON
-   response (`data.limits[]` with `type` = `five_hour`/`weekly`/`monthly`,
-   `percentUsed`, `resetsAt`) is parsed in
-   [`ClineApi.js`](package/contents/ui/ClineApi.js) into the same shape the rest
-   of the widget uses. Cline provides no `severity`, so colors fall back to the
-   configured warning/critical thresholds; the `monthly` limit shows as an extra
-   row in the popup.
-2. **No CLI fallback.** Cline's CLI does not expose a `/usage` text command, so
-   the Cline source is API-only. If the API is unavailable (no token, expired
-   token, offline), the widget shows the last known values and retries.
+### Privacy
 
-**Privacy (safe auth token):** the access token is read locally and **only ever
-sent to `api.cline.bot`**. It is never placed in a shell variable, never passed
-on curl's command line (so it is not visible via `ps`), never printed, logged, or
-copied elsewhere; it is written to a `chmod 600` temp file that is removed right
-after the request, and the token never enters the widget code. No third-party
-servers are involved.
+- usagemon **reuses your existing local logins**: no separate sign-in, no
+  passwords.
+- Each token is read locally and **only ever sent to its own tool's usage
+  endpoint** (`api.anthropic.com`, `api.cline.bot`, `opencode.ai`). Tokens
+  stay inside the fetch script's process: never on a command line (so not
+  visible via `ps`), never printed, logged, cached or copied elsewhere, and
+  never passed to the widget code.
+- Antigravity is read through `agy usage`; no Google credentials are touched.
+- No third-party servers are involved.
 
 ### Antigravity support
 
-When **Agent / Service** is set to **Antigravity**, the widget reads quota from
-the `agy` CLI's own embedded local server instead of any Google account API:
+Antigravity's quota is read with `agy usage --json`, the `agy` CLI's own
+usage command, so usagemon never touches Google account credentials. `agy`
+is looked up on `PATH` and in `~/.local/bin` (or set `ANTIGRAVITY_CLI_PATH`).
 
-1. **`agy` local server (API-only).** A bundled script
-   ([`fetch-antigravity-usage.sh`](package/contents/ui/fetch-antigravity-usage.sh) +
-   [`fetch_antigravity_usage.py`](package/contents/ui/fetch_antigravity_usage.py))
-   reuses an already-running `agy` session if one is found (via `lsof` on its
-   process), or launches a short-lived one in a pty just long enough to read
-   quota, then tears it back down. Either way it calls
-   `RetrieveUserQuotaSummary` on `agy`'s `127.0.0.1` HTTPS port (self-signed,
-   loopback-only). The response is parsed in
-   [`AntigravityApi.js`](package/contents/ui/AntigravityApi.js) into the same
-   shape the rest of the widget uses.
-2. **No CLI fallback / no OAuth.** usagemon never touches Google account
-   credentials; if `agy` can't be found or its local server doesn't answer,
-   the widget shows the last known values and retries.
+Antigravity pools quota per *group* rather than per model: Gemini models
+share one 5-hour and one weekly window, Claude + GPT models share another.
+Each group is its own item in the settings, so you can list either or both.
 
-Antigravity pools quota per *group* (Gemini models vs. Claude + GPT models)
-rather than per model, each with its own 5-hour and weekly window. The more-
-used bucket of each window becomes the session/week reading (with a matching
-Gemini/Antigravity icon next to "Model:"); the other group's numbers still
-show up as extra rows in the popup, so nothing is hidden, just deprioritized
-in the compact view.
+### OpenCode Go support
 
-### Privacy (Claude Code)
+OpenCode Go usage comes from `GET https://opencode.ai/zen/go/v1/usage`, the
+endpoint OpenCode Go clients use (it isn't documented as a stable public
+API, so it may change). The key is taken from `OPENCODE_GO_API_KEY`, or
+from OpenCode's own stored `opencode-go` credential (`auth.json` or
+`opencode.db` in `~/.local/share/opencode`), and is sent only to
+`opencode.ai`. The rolling (5-hour), weekly and monthly windows are shown.
 
-- usagemon **reuses your existing local Claude Code login**, no separate
-  sign-in, no passwords.
-- The OAuth token is read locally and **only ever sent to `api.anthropic.com`**
-  (the same host the CLI talks to). It is never stored, copied elsewhere, or
-  logged; the token stays inside the fetch subprocess and never enters the
-  widget code.
-- No third-party servers are involved.
 
 ### A note on refresh rate
 
-The usage endpoint is rate-limited (both the API and the CLI hit the same one),
-so polling faster than ~1/minute just yields errors, and the numbers (a 5-hour
-session window and a 7-day week window) change slowly anyway. The default is
-every 2 minutes; the minimum is 60 seconds.
+Claude Code's OAuth usage endpoint is rate limited hard, and Claude Code
+itself calls it too. So usagemon:
+
+- reuses an answer that is less than a minute old (shared by every usagemon
+  widget you have, via `~/.cache/usagemon`),
+- after an HTTP 429, leaves the endpoint alone for 5 minutes, then 10, 20...
+  up to an hour, and in Automatic mode reads `claude -p /usage` meanwhile
+  (that keeps working while the endpoint is rate limited; it runs in
+  `~/.cache/usagemon/claude-cli` and removes the session it leaves behind),
+- polls each service on its own timer and retries a failed one with backoff,
+  so a failing source never makes the others refetch.
+
+The default poll interval is 2 minutes; the minimum is 60 seconds.
+
 
 ## KDE Store
 

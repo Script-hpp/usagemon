@@ -9,187 +9,181 @@ Item {
     id: compact
 
     readonly property bool horizontal: root.horizontal
-    readonly property bool hasData: root.usage.ok && root.lastError.length === 0
+    readonly property bool multi: root.shownItems.length > 1
+    readonly property var single: root.shownItems.length === 1 ? root.shownItems[0] : null
 
-    // Session percent + color for a single usage object, falling back to
-    // week (then the first extra limit) when session isn't available. The
-    // panel is glanceable real estate: session is the number that changes
-    // fast enough to matter without expanding, so it takes priority over
-    // the slower-moving week figure.
-    function glancePct(u) {
-        if (u.session) return u.session.percent
-        if (u.week) return u.week.percent
-        if (u.extraLimits && u.extraLimits.length > 0) return u.extraLimits[0].percent
-        return -1
-    }
-    function glanceColor(u) {
-        let e = u.session || u.week || (u.extraLimits && u.extraLimits[0])
-        if (!e) return root.levelColor(0)
-        return root.levelColor(root.limitLevel(e.percent, e.severity || ""))
-    }
+    // Single item: session · week (or whichever two limits exist).
+    readonly property var singleSession: single ? single.limits.find(l => l.kind === "session") || null : null
+    readonly property var singleWeek: single ? single.limits.find(l => l.kind === "week") || null : null
+    readonly property var singleFallback: single && !singleSession && !singleWeek && single.limits.length > 0
+                                          ? single.limits[0] : null
 
-    function hasGoodData(u) {
-        return u && u.ok && (!!u.session || !!u.week || (u.extraLimits && u.extraLimits.length > 0))
-    }
+    readonly property Item content: multi ? multiGrid : singleGrid
 
-    // Brand icon for the single active service (Both mode shows all three
-    // separately instead), so the panel reads at a glance without a label.
-    readonly property string singleModeIcon: {
-        if (root.agentService === 1) return "cline.svg"
-        if (root.agentService === 3) return "antigravity.svg"
-        return "anthropic.svg"
-    }
-
-    // --- Both-mode layout: labelled indicators side by side ----------
-    readonly property bool bothMode: root.agentService === 2
-    readonly property int  claudePct: bothMode ? glancePct(root.claudeUsage) : -1
-    readonly property int  clinePct:  bothMode ? glancePct(root.clineUsage) : -1
-    readonly property int  antigravityPct: bothMode ? glancePct(root.antigravityUsage) : -1
-    readonly property bool claudeOk: bothMode && hasGoodData(root.claudeUsage)
-    readonly property bool clineOk:  bothMode && hasGoodData(root.clineUsage)
-    readonly property bool antigravityOk: bothMode && hasGoodData(root.antigravityUsage)
-
-    Layout.preferredWidth: {
-        if (!horizontal) return Kirigami.Units.iconSizes.medium
-        if (bothMode) return bothRow.implicitWidth + Kirigami.Units.smallSpacing * 3
-        return row.implicitWidth + Kirigami.Units.smallSpacing * 3
-    }
+    Layout.preferredWidth: horizontal ? content.implicitWidth + Kirigami.Units.smallSpacing * 3
+                                      : Kirigami.Units.iconSizes.medium
     Layout.preferredHeight: horizontal ? Kirigami.Units.iconSizes.medium
-                                       : (bothMode ? bothRow.implicitHeight : row.implicitHeight) + Kirigami.Units.smallSpacing * 2
-    Layout.minimumWidth: Layout.preferredWidth
-    Layout.minimumHeight: Layout.preferredHeight
+                                       : content.implicitHeight + Kirigami.Units.smallSpacing * 2
+    // Only the panel's own direction is a hard minimum, so thin panels fit.
+    Layout.minimumWidth: horizontal ? Layout.preferredWidth : 0
+    Layout.minimumHeight: horizontal ? 0 : Layout.preferredHeight
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 4
+        radius: Math.min(width, height) / 4
         color: Kirigami.ColorUtils.tintWithAlpha(root.usageColor, Kirigami.Theme.backgroundColor, 0.88)
         border.width: 1
         border.color: Kirigami.ColorUtils.linearInterpolation(root.usageColor, Kirigami.Theme.backgroundColor, 0.55)
     }
 
+    // Background click: toggle the popup (middle-click refreshes).
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        hoverEnabled: true
         onClicked: (mouse) => {
-            if (mouse.button === Qt.MiddleButton) {
-                root.refresh()
-            } else if (bothMode) {
-                root.activeTab = (root.activeTab + 1) % 3
-                if (!root.expanded) root.expanded = true
-            } else {
-                root.expanded = !root.expanded
-            }
+            if (mouse.button === Qt.MiddleButton) root.refresh()
+            else root.expanded = !root.expanded
         }
     }
 
-    // --- Both-mode: dual indicator -----------------------------------------------
-    RowLayout {
-        id: bothRow
-        visible: bothMode
+    // ---- several items: one icon + glance % each ----------------------------
+    GridLayout {
+        id: multiGrid
+        visible: compact.multi
         anchors.centerIn: parent
-        spacing: Kirigami.Units.largeSpacing
+        flow: compact.horizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        columns: compact.horizontal ? 99 : 1
+        rows: compact.horizontal ? 1 : 99
+        columnSpacing: Kirigami.Units.largeSpacing
+        rowSpacing: Kirigami.Units.smallSpacing
 
         Repeater {
-            model: [
-                { icon: "anthropic.svg", pct: claudePct, ok: claudeOk, color: glanceColor(root.claudeUsage), active: root.activeTab === 0 },
-                { icon: "cline.svg", pct: clinePct,  ok: clineOk,  color: glanceColor(root.clineUsage),  active: root.activeTab === 1 },
-                { icon: "antigravity.svg", pct: antigravityPct, ok: antigravityOk, color: glanceColor(root.antigravityUsage), active: root.activeTab === 2 }
-            ]
-            delegate: RowLayout {
-                spacing: Kirigami.Units.smallSpacing / 2
-
-                // Brand icon from Lobe Icons project (MIT, github.com/lobehub/lobe-icons).
-                // SVG renders as-is; the percentage label already carries the
-                // severity colour. The active tab icon is opaque, inactive is dimmed.
-                Image {
-                    visible: plasmoid.configuration.showPanelIcon
-                    source: Qt.resolvedUrl("../icons/" + modelData.icon)
-                    sourceSize.width: Kirigami.Units.iconSizes.small
-                    sourceSize.height: Kirigami.Units.iconSizes.small
-                    opacity: modelData.active ? 1 : 0.45
+            model: root.shownItems.length
+            delegate: MouseArea {
+                id: cell
+                required property int index
+                readonly property var item: root.shownItems[index]
+                readonly property var glance: item ? root.glanceLimit(item) : null
+                readonly property bool active: index === root.activeIndex
+                implicitWidth: cellRow.implicitWidth
+                implicitHeight: cellRow.implicitHeight
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                // Click an item: show it; click the item already shown: close.
+                onClicked: (mouse) => {
+                    if (mouse.button === Qt.MiddleButton) { root.refresh(); return }
+                    if (root.expanded && active) {
+                        root.expanded = false
+                    } else {
+                        root.activeIndex = index
+                        root.expanded = true
+                    }
                 }
 
-                PlasmaComponents3.Label {
-                    visible: modelData.ok
-                    text: modelData.ok ? (modelData.pct >= 0 ? modelData.pct + "%" : "…") : "—"
-                    color: modelData.ok ? modelData.color : Kirigami.Theme.disabledTextColor
-                    font.bold: modelData.active
+                // Icon beside the number in a horizontal panel, above it in a vertical one.
+                GridLayout {
+                    id: cellRow
+                    columns: compact.horizontal ? 2 : 1
+                    columnSpacing: Kirigami.Units.smallSpacing / 2
+                    rowSpacing: 0
+
+                    // Brand icons from the Lobe Icons project (MIT, github.com/lobehub/lobe-icons).
+                    Image {
+                        visible: plasmoid.configuration.showPanelIcon
+                        source: cell.item ? Qt.resolvedUrl("../icons/" + cell.item.icon) : ""
+                        sourceSize.width: Kirigami.Units.iconSizes.small
+                        sourceSize.height: Kirigami.Units.iconSizes.small
+                        opacity: cell.active ? 1 : 0.6
+                        Layout.alignment: Qt.AlignCenter
+                    }
+                    PlasmaComponents3.Label {
+                        text: cell.glance ? cell.glance.percent + "%"
+                              : (cell.item && cell.item.error.length > 0 ? "!" : "…")
+                        color: cell.glance ? root.limitColor(cell.glance.percent, cell.glance.severity)
+                                           : Kirigami.Theme.disabledTextColor
+                        font.bold: cell.active
+                        Layout.alignment: Qt.AlignCenter
+                    }
                 }
             }
         }
     }
 
-    // --- Single-mode: original session · week layout ------------------------------
-    RowLayout {
-        id: row
-        visible: !bothMode
+    // ---- one item: session · week -------------------------------------------
+    GridLayout {
+        id: singleGrid
+        visible: !compact.multi
         anchors.centerIn: parent
-        spacing: Kirigami.Units.smallSpacing
+        flow: compact.horizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        columns: compact.horizontal ? 99 : 1
+        rows: compact.horizontal ? 1 : 99
+        columnSpacing: Kirigami.Units.smallSpacing
+        rowSpacing: Kirigami.Units.smallSpacing / 2
 
-        // Brand icon from Lobe Icons project (MIT, github.com/lobehub/lobe-icons).
         Image {
-            visible: plasmoid.configuration.showPanelIcon
-            source: Qt.resolvedUrl("../icons/" + compact.singleModeIcon)
+            visible: plasmoid.configuration.showPanelIcon && !!compact.single
+            source: compact.single ? Qt.resolvedUrl("../icons/" + compact.single.icon) : ""
             sourceSize.width: Kirigami.Units.iconSizes.small
             sourceSize.height: Kirigami.Units.iconSizes.small
+            Layout.alignment: Qt.AlignCenter
         }
 
-        // Placeholder (loading / error) — only when we have no numbers.
+        // Loading / error placeholder, only while there are no numbers yet.
         RowLayout {
-            visible: !compact.hasData
+            visible: !compact.single || !compact.single.hasData
             spacing: Kirigami.Units.smallSpacing / 2
+            Layout.alignment: Qt.AlignCenter
             Kirigami.Icon {
-                source: root.lastError.length > 0 ? "data-warning-symbolic" : "speedometer-symbolic"
+                source: compact.single && compact.single.error.length > 0 ? "data-warning-symbolic" : "speedometer-symbolic"
                 Layout.preferredWidth: Kirigami.Units.iconSizes.small
                 Layout.preferredHeight: Kirigami.Units.iconSizes.small
                 color: root.usageColor
             }
             PlasmaComponents3.Label {
-                text: root.lastError.length > 0 ? i18n("!") : i18n("…")
+                visible: compact.horizontal
+                text: compact.single && compact.single.error.length > 0 ? "!" : "…"
                 color: root.usageColor
                 font.bold: true
             }
         }
 
-        // Session segment
-        RowLayout {
-            visible: compact.hasData && !!root.usage.session
-            spacing: Kirigami.Units.smallSpacing / 2
-            Kirigami.Icon {
-                source: "chronometer-symbolic"
-                Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                color: compact.hasData && root.usage.session ? root.limitColor(root.usage.session.percent, root.usage.session.severity || "") : Kirigami.Theme.disabledTextColor
-            }
-            PlasmaComponents3.Label {
-                text: (root.usage.session ? root.usage.session.percent : 0) + "%"
-                color: compact.hasData && root.usage.session ? root.limitColor(root.usage.session.percent, root.usage.session.severity || "") : Kirigami.Theme.disabledTextColor
-                font.bold: true
-            }
+        LimitGlance {
+            limitData: compact.singleSession || compact.singleFallback
+            iconName: compact.singleSession ? "chronometer-symbolic" : "speedometer-symbolic"
         }
 
         PlasmaComponents3.Label {
-            visible: compact.hasData && !!root.usage.session && !!root.usage.week
+            visible: compact.horizontal && !!compact.singleSession && !!compact.singleWeek
             text: "·"
             opacity: 0.45
         }
 
-        // Week segment
-        RowLayout {
-            visible: compact.hasData && !!root.usage.week
-            spacing: Kirigami.Units.smallSpacing / 2
-            Kirigami.Icon {
-                source: "view-calendar-week-symbolic"
-                Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                color: compact.hasData && root.usage.week ? root.limitColor(root.usage.week.percent, root.usage.week.severity || "") : Kirigami.Theme.disabledTextColor
-            }
-            PlasmaComponents3.Label {
-                text: (root.usage.week ? root.usage.week.percent : 0) + "%"
-                color: compact.hasData && root.usage.week ? root.limitColor(root.usage.week.percent, root.usage.week.severity || "") : Kirigami.Theme.disabledTextColor
-                font.bold: true
-            }
+        LimitGlance {
+            limitData: compact.singleWeek
+            iconName: "view-calendar-week-symbolic"
+        }
+    }
+
+    component LimitGlance: RowLayout {
+        id: glance
+        property var limitData: null
+        property string iconName: ""
+        property bool showIcon: compact.horizontal
+        visible: !!limitData
+        spacing: Kirigami.Units.smallSpacing / 2
+        Layout.alignment: Qt.AlignCenter
+        readonly property color tint: limitData ? root.limitColor(limitData.percent, limitData.severity)
+                                                : Kirigami.Theme.disabledTextColor
+        Kirigami.Icon {
+            visible: glance.showIcon
+            source: glance.iconName
+            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+            color: glance.tint
+        }
+        PlasmaComponents3.Label {
+            text: (glance.limitData ? glance.limitData.percent : 0) + "%"
+            color: glance.tint
+            font.bold: true
         }
     }
 }
