@@ -112,16 +112,16 @@ add it.
 
 ## Configuration
 
-Right-click the widget → **Configure usagemon…** → **General**:
+Right-click the widget → **Configure usagemon…**. **General** holds what to monitor and how (the items through the poll interval below); **Appearance** holds the rest:
 
 | Option | Default | Description |
 | --- | --- | --- |
 | Show usage for | Claude Code | Tick any of `Claude Code`, `Codex`, `Cline`, `Antigravity · Gemini`, `Antigravity · Claude + GPT`, `OpenCode Go` (at least one). Settings from before 1.1 are carried over |
 | Panel limits (next to each item) | 5-hour + Week | Which of that item's limits the panel shows: `5-hour`, `Week`, and (Cline, OpenCode) `Month`, at least one. The popup always shows every limit. If a plan doesn't have the picked window (e.g. a Codex free plan has only a weekly one), the panel shows what there is |
-| Panel: 5-hour / week icons | on | Show a stopwatch / calendar icon before each panel number |
 | Claude Code source | Automatic | `Automatic` (OAuth API, then CLI), `OAuth API only`, or `CLI only` *(Claude Code only)* |
 | Claude command | `claude` | Path/name of the `claude` binary (used by the CLI source). `~/.local/bin` is added to `PATH` automatically, so the native installer location works out of the box |
 | Poll interval (seconds) | `120` | How often to refresh (min 60; the source is rate-limited) |
+| Panel: 5-hour / week icons | on | Show a stopwatch / calendar icon before each panel number |
 | Warn threshold (%) | `75` | Usage at which the readout turns yellow (when no API severity) |
 | Critical threshold (%) | `90` | Usage at which the readout turns red (when no API severity) |
 | Notifications | on | Notify when a limit is high |
