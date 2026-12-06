@@ -4,3 +4,4 @@
 
 # build artifacts
 *.plasmoid
+__pycache__/

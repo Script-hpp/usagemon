@@ -15,7 +15,22 @@
         <entry name="dataSourceMode" type="Int">
             <default>0</default>
         </entry>
-        <!-- 0 = Claude Code, 1 = Cline, 2 = All (Claude + Cline + Antigravity), 3 = Antigravity -->
+        <!-- Item ids to list (see ui/Catalog.js), e.g. claude, cline,
+             antigravity:gemini, antigravity:3p, opencode. Empty = not yet
+             migrated from agentService. -->
+        <entry name="enabledItems" type="StringList">
+            <default></default>
+        </entry>
+        <!-- Which limits each item shows in the panel: "itemId=kind,kind"
+             (kinds: session, week, month). Unlisted items: session,week. -->
+        <entry name="panelLimits" type="StringList">
+            <default></default>
+        </entry>
+        <entry name="panelWindowIcons" type="Bool">
+            <default>true</default>
+        </entry>
+        <!-- Legacy (before 1.1), only read to migrate into enabledItems:
+             0 = Claude Code, 1 = Cline, 2 = All, 3 = Antigravity -->
         <entry name="agentService" type="Int">
             <default>0</default>
         </entry>
