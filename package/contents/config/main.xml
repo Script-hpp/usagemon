@@ -21,6 +21,14 @@
         <entry name="enabledItems" type="StringList">
             <default></default>
         </entry>
+        <!-- Which limits each item shows in the panel: "itemId=kind,kind"
+             (kinds: session, week, month). Unlisted items: session,week. -->
+        <entry name="panelLimits" type="StringList">
+            <default></default>
+        </entry>
+        <entry name="panelWindowIcons" type="Bool">
+            <default>true</default>
+        </entry>
         <!-- Legacy (before 1.1), only read to migrate into enabledItems:
              0 = Claude Code, 1 = Cline, 2 = All, 3 = Antigravity -->
         <entry name="agentService" type="Int">

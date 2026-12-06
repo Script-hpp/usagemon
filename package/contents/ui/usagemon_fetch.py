@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch subscription usage for one service and print it as normalized JSON.
 
-Usage:  usagemon_fetch.py <claude|cline|antigravity|opencode> [options]
+Usage:  usagemon_fetch.py <claude|codex|cline|antigravity|opencode> [options]
 
 Every service is reduced to the same shape, so the widget has one code path:
 
@@ -24,12 +24,12 @@ Every service is reduced to the same shape, so the widget has one code path:
       ]
     }
 
-kind is "session" (5-hour window), "week" or "other". resetsAt is epoch ms
+kind is "session" (5-hour window), "week", "month" or "other". resetsAt is epoch ms
 (0 = unknown); resetsText is only set when no timestamp is known (CLI source).
 
 Privacy: access tokens are read from each tool's own local login and sent
 only to that tool's own usage endpoint (api.anthropic.com, api.cline.bot,
-opencode.ai). They stay inside this process: never on a command line, never
+opencode.ai, chatgpt.com). They stay inside this process: never on a command line, never
 printed, never written to disk. The script always prints exactly one JSON
 object and exits 0, so the widget never waits on a hung or failed fetch.
 """
@@ -114,7 +114,10 @@ def http_json(url, headers, method="GET", data=None):
             err = json.loads(e.read() or b"{}")
             err = err.get("error", err) if isinstance(err, dict) else err
             if isinstance(err, dict):
-                detail = err.get("message") or err.get("type") or ""
+                raw = err.get("message") or err.get("detail") or err.get("type") or ""
+                if isinstance(raw, dict):
+                    raw = raw.get("message") or raw.get("code") or ""
+                detail = raw if isinstance(raw, str) else ""
             elif isinstance(err, str):
                 detail = err
         except Exception:
@@ -439,7 +442,7 @@ def fetch_cline(args):
         elif t in ("weekly", "weekly_all", "week"):
             limits.append(limit("Week", "week", p, at))
         elif t in ("monthly", "month"):
-            limits.append(limit("Month", "other", p, at))
+            limits.append(limit("Month", "month", p, at))
         else:
             limits.append(limit(t.replace("_", " ").capitalize() or "Limit", "other", p, at))
     if not limits:
@@ -582,7 +585,7 @@ def fetch_opencode(args):
         raise FetchError("No usage in OpenCode Go response")
     limits = []
     for name, label, kind in (("rolling", "Session", "session"), ("weekly", "Week", "week"),
-                              ("monthly", "Month", "other")):
+                              ("monthly", "Month", "month")):
         w = usage.get(name)
         if not isinstance(w, dict):
             continue
@@ -601,7 +604,98 @@ def fetch_opencode(args):
 
 # --------------------------------------------------------------------------
 
-FETCHERS = {"claude": fetch_claude, "cline": fetch_cline,
+# --------------------------------------------------------------------------
+# Codex (ChatGPT plan limits)
+#
+# Codex CLI signed in with ChatGPT stores its login in $CODEX_HOME/auth.json
+# (default ~/.codex): tokens.access_token (a JWT) and tokens.account_id. The
+# CLI itself reads plan limits from GET chatgpt.com/backend-api/wham/usage
+# (see openai/codex, codex-rs/backend-client): rate_limit.primary_window and
+# .secondary_window, each {used_percent, limit_window_seconds,
+# reset_after_seconds, reset_at}, plus optional additional_rate_limits[]
+# (per-model limits). Undocumented, so it may change.
+
+def jwt_exp_ms(token):
+    import base64
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        exp = json.loads(base64.urlsafe_b64decode(payload)).get("exp")
+        return int(exp) * 1000 if isinstance(exp, (int, float)) else 0
+    except Exception:
+        return 0
+
+
+def codex_window_kind(seconds):
+    if not seconds:
+        return "other", "Limit"
+    hours = seconds / 3600.0
+    if hours <= 6:
+        return "session", "Session"
+    if 6 * 24 <= hours <= 8 * 24:
+        return "week", "Week"
+    if 27 * 24 <= hours <= 32 * 24:
+        return "month", "Month"
+    return "other", ("%dh" % round(hours)) if hours < 48 else ("%dd" % round(hours / 24))
+
+
+def codex_limits(rate_limit, prefix=""):
+    out = []
+    if not isinstance(rate_limit, dict):
+        return out
+    for key in ("primary_window", "secondary_window"):
+        w = rate_limit.get(key)
+        if not isinstance(w, dict):
+            continue
+        p = pct(w.get("used_percent"))
+        if p is None:
+            continue
+        secs = num(w.get("limit_window_seconds"))
+        kind, label = codex_window_kind(secs)
+        reset_at, after = num(w.get("reset_at")), num(w.get("reset_after_seconds"))
+        at = int(reset_at * 1000) if reset_at > 0 else int((time.time() + after) * 1000) if after > 0 else 0
+        if prefix:
+            kind, label = "other", "%s %s" % (prefix, label.lower())
+        out.append(limit(label, kind, p, at))
+    return out
+
+
+def fetch_codex(args):
+    home = os.path.expanduser(os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex"))
+    auth = read_json(os.path.join(home, "auth.json"))
+    if not isinstance(auth, dict):
+        raise FetchError("No Codex login found (~/.codex/auth.json); sign in with codex")
+    tokens = auth.get("tokens") if isinstance(auth.get("tokens"), dict) else {}
+    token = tokens.get("access_token")
+    if not isinstance(token, str) or not token:
+        if auth.get("OPENAI_API_KEY"):
+            raise FetchError("Codex uses an API key; plan limits exist only when signed in with ChatGPT")
+        raise FetchError("No Codex ChatGPT token found; sign in with codex")
+    exp = jwt_exp_ms(token)
+    if exp and exp <= time.time() * 1000:
+        # Codex refreshes it on its next run; we never write its login file.
+        raise FetchError("Codex login token expired; run codex once to refresh it")
+    headers = {"Authorization": "Bearer " + token}
+    account = tokens.get("account_id") or auth.get("account_id")
+    if isinstance(account, str) and account:
+        headers["ChatGPT-Account-Id"] = account
+    data = http_json("https://chatgpt.com/backend-api/wham/usage", headers)
+    if not isinstance(data, dict):
+        raise FetchError("Unexpected Codex usage response")
+
+    limits = codex_limits(data.get("rate_limit"))
+    for extra in data.get("additional_rate_limits") or []:
+        if isinstance(extra, dict):
+            name = str(extra.get("limit_name") or extra.get("metered_feature") or "Model")
+            limits += codex_limits(extra.get("rate_limit"), prefix=name)
+    if not limits:
+        raise FetchError("No usable limits in Codex usage response")
+    plan = data.get("plan_type").strip() if isinstance(data.get("plan_type"), str) else ""
+    model = ("ChatGPT " + plan.replace("_", " ").title()) if plan and plan != "unknown" else ""
+    return "api", [{"id": "codex", "model": model, "limits": limits}]
+
+
+FETCHERS = {"codex": fetch_codex, "claude": fetch_claude, "cline": fetch_cline,
             "antigravity": fetch_antigravity, "opencode": fetch_opencode}
 
 
@@ -626,9 +720,9 @@ def main():
     else:
         try:
             out["source"], out["items"] = fetcher(parse_args(sys.argv[2:]))
-            order = {"session": 0, "week": 1}
+            order = {"session": 0, "week": 1, "month": 2}
             for item in out["items"]:  # stable: session, week, then the rest as given
-                item["limits"].sort(key=lambda l: order.get(l["kind"], 2))
+                item["limits"].sort(key=lambda l: order.get(l["kind"], 3))
             out["ok"] = True
         except FetchError as e:
             out.update(error=str(e), rateLimited=e.rate_limited, retryAfter=e.retry_after)

@@ -59,13 +59,25 @@ PlasmoidItem {
     }
 
     // Everything the views need, one entry per enabled item.
+    // Per item: which limit kinds the panel shows (see Catalog.parsePanelLimits).
+    readonly property var panelLimitMap: Catalog.parsePanelLimits(plasmoid.configuration.panelLimits)
+
     readonly property var shownItems: {
         let out = []
         root.enabledIds.forEach(id => {
             const meta = Catalog.item(id)
             const data = root.itemData[id] || null
             const st = root.svcState[meta.service] || {}
+            const limits = data ? data.limits : []
+            const kinds = Catalog.panelKinds(root.panelLimitMap, id)
+            // The panel shows the picked kinds in the picked order; if the
+            // service reports none of them (e.g. a plan with only a weekly
+            // window), it falls back to the most useful one there is.
+            let panel = []
+            kinds.forEach(k => { const l = limits.find(x => x.kind === k); if (l) panel.push(l) })
+            if (panel.length === 0 && limits.length > 0) panel = [root.glanceLimit({ limits: limits })]
             out.push({
+                panelLimits: panel,
                 id: id,
                 name: meta.name,
                 shortName: meta.shortName,

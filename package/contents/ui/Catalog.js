@@ -7,19 +7,56 @@
 //
 // service: which fetcher (usagemon_fetch.py <service>) delivers the item.
 // icon:    shown next to the item in the panel and popup.
+// windows: the limit kinds the service reports, i.e. what can be picked for
+//          the panel (the popup always shows every limit).
 
 var ITEMS = [
     { id: "claude", service: "claude", name: "Claude Code", shortName: "Claude",
-      icon: "anthropic.svg", modelIcon: "claude.svg" },
+      icon: "anthropic.svg", modelIcon: "claude.svg", windows: ["session", "week"] },
+    { id: "codex", service: "codex", name: "Codex", shortName: "Codex",
+      icon: "codex.svg", modelIcon: "codex.svg", windows: ["session", "week"] },
     { id: "cline", service: "cline", name: "Cline", shortName: "Cline",
-      icon: "cline.svg", modelIcon: "cline.svg" },
+      icon: "cline.svg", modelIcon: "cline.svg", windows: ["session", "week", "month"] },
     { id: "antigravity:gemini", service: "antigravity", name: "Antigravity · Gemini",
-      shortName: "Gemini", icon: "gemini.svg", modelIcon: "gemini.svg" },
+      shortName: "Gemini", icon: "gemini.svg", modelIcon: "gemini.svg", windows: ["session", "week"] },
     { id: "antigravity:3p", service: "antigravity", name: "Antigravity · Claude + GPT",
-      shortName: "Claude + GPT", icon: "antigravity.svg", modelIcon: "antigravity.svg" },
+      shortName: "Claude + GPT", icon: "antigravity.svg", modelIcon: "antigravity.svg",
+      windows: ["session", "week"] },
     { id: "opencode", service: "opencode", name: "OpenCode Go", shortName: "OpenCode",
-      icon: "opencode.svg", modelIcon: "opencode.svg" }
+      icon: "opencode.svg", modelIcon: "opencode.svg", windows: ["session", "week", "month"] }
 ];
+
+var DEFAULT_PANEL_KINDS = ["session", "week"];
+
+var KIND_ICONS = {
+    session: "chronometer-symbolic",
+    week: "view-calendar-week-symbolic",
+    month: "view-calendar-month-symbolic",
+    other: "speedometer-symbolic"
+};
+
+// The panelLimits setting is a list of "itemId=kind,kind" strings, e.g.
+// ["claude=session,week", "antigravity:gemini=week"]. Items without an
+// entry show DEFAULT_PANEL_KINDS.
+function parsePanelLimits(stored) {
+    var map = {};
+    for (var i = 0; stored && i < stored.length; i++) {
+        var entry = String(stored[i]);
+        var eq = entry.lastIndexOf("=");
+        if (eq <= 0) continue;
+        var kinds = entry.slice(eq + 1).split(",").filter(function (k) { return k.length > 0; });
+        if (kinds.length > 0) map[entry.slice(0, eq)] = kinds;
+    }
+    return map;
+}
+
+function panelKinds(map, id) {
+    return map[id] || DEFAULT_PANEL_KINDS;
+}
+
+function serializePanelLimits(map) {
+    return Object.keys(map).map(function (id) { return id + "=" + map[id].join(","); });
+}
 
 function item(id) {
     for (var i = 0; i < ITEMS.length; i++) {

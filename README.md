@@ -3,16 +3,18 @@
 [![Available on the KDE Store](https://img.shields.io/badge/KDE%20Store-usagemon-blue)](https://store.kde.org/p/2365234/)
 
 A KDE Plasma 6 panel widget that shows your [Claude Code](https://claude.com/claude-code),
-[Cline](https://cline.bot), [Antigravity](https://antigravity.google/) (`agy`) and
+[Codex](https://developers.openai.com/codex), [Cline](https://cline.bot),
+[Antigravity](https://antigravity.google/) (`agy`) and
 [OpenCode Go](https://opencode.ai/go) subscription usage (session, weekly and
 other rate limits) at a glance, so you don't have to type `/usage` in a terminal
 every time.
 
 It reads your usage in the background and shows a compact, color-coded readout
 in your panel. Click it for a popup with the full breakdown and reset times.
-In the widget's settings, tick exactly the items you want listed: any mix of
-Claude Code, Cline, Antigravity's Gemini quota, Antigravity's Claude + GPT
-quota, and OpenCode Go.
+In the widget's settings, tick exactly the items you want listed (any mix of
+Claude Code, Codex, Cline, Antigravity's Gemini quota, Antigravity's Claude + GPT
+quota, and OpenCode Go), and for each one, which of its limits the panel shows
+(e.g. Claude Code's 5-hour and weekly usage, but only Gemini's weekly usage).
 
 <p align="center">
   <img src="images/usagemon_bar.png" alt="Panel readout" height="40">
@@ -41,7 +43,8 @@ quota, and OpenCode Go.
 
 - **Panel readout**: session and week usage side by side (e.g. `29% · 36%`),
   each preceded by its own Breeze icon: a stopwatch for the session limit and
-  a week-calendar for the weekly limit.
+  a week-calendar for the weekly limit (the icons can be turned off). Per item
+  you pick which limits appear: 5-hour, week and/or month.
 - **Severity colors**: the percentages and icons turn from green → yellow → red.
   When the OAuth API is used, this follows the API's own `severity` for each
   limit; otherwise it falls back to configurable warning/critical thresholds.
@@ -54,8 +57,8 @@ quota, and OpenCode Go.
 - **Active model**: reads your configured model from `~/.claude/settings.json`
   (or the active quota group for Antigravity) and shows it, with its brand
   icon, in the popup header and tooltip.
-- **Pick what's listed**: any combination of Claude Code, Cline, Antigravity
-  (Gemini and Claude + GPT quotas separately) and OpenCode Go. With several
+- **Pick what's listed**: any combination of Claude Code, Codex, Cline,
+  Antigravity (Gemini and Claude + GPT quotas separately) and OpenCode Go. With several
   items, the panel shows one indicator each; click one to open its details
   (click it again to close), or switch between them in the popup.
 - **Gentle on rate limits**: every service is polled on its own schedule and
@@ -69,6 +72,8 @@ quota, and OpenCode Go.
 - Whichever of these you want to monitor, installed and logged in. usagemon
   reuses that existing login; you don't authenticate separately.
   - [Claude Code](https://claude.com/claude-code)
+  - [Codex](https://developers.openai.com/codex) CLI, signed in with ChatGPT
+    (an API-key login has no plan limits to show)
   - [Cline](https://cline.bot)'s CLI
   - [Antigravity](https://antigravity.google/)'s `agy` CLI, recent enough to
     have `agy usage`
@@ -111,7 +116,9 @@ Right-click the widget → **Configure usagemon…** → **General**:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| Show usage for | Claude Code | Tick any of `Claude Code`, `Cline`, `Antigravity · Gemini`, `Antigravity · Claude + GPT`, `OpenCode Go` (at least one). Settings from before 1.1 are carried over |
+| Show usage for | Claude Code | Tick any of `Claude Code`, `Codex`, `Cline`, `Antigravity · Gemini`, `Antigravity · Claude + GPT`, `OpenCode Go` (at least one). Settings from before 1.1 are carried over |
+| Panel limits (next to each item) | 5-hour + Week | Which of that item's limits the panel shows: `5-hour`, `Week`, and (Cline, OpenCode) `Month`, at least one. The popup always shows every limit. If a plan doesn't have the picked window (e.g. a Codex free plan has only a weekly one), the panel shows what there is |
+| Panel: 5-hour / week icons | on | Show a stopwatch / calendar icon before each panel number |
 | Claude Code source | Automatic | `Automatic` (OAuth API, then CLI), `OAuth API only`, or `CLI only` *(Claude Code only)* |
 | Claude command | `claude` | Path/name of the `claude` binary (used by the CLI source). `~/.local/bin` is added to `PATH` automatically, so the native installer location works out of the box |
 | Poll interval (seconds) | `120` | How often to refresh (min 60; the source is rate-limited) |
@@ -163,7 +170,8 @@ values and retries.
 - usagemon **reuses your existing local logins**: no separate sign-in, no
   passwords.
 - Each token is read locally and **only ever sent to its own tool's usage
-  endpoint** (`api.anthropic.com`, `api.cline.bot`, `opencode.ai`). Tokens
+  endpoint** (`api.anthropic.com`, `chatgpt.com`, `api.cline.bot`,
+  `opencode.ai`). Tokens
   stay inside the fetch script's process: never on a command line (so not
   visible via `ps`), never printed, logged, cached or copied elsewhere, and
   never passed to the widget code.
@@ -179,6 +187,19 @@ is looked up on `PATH` and in `~/.local/bin` (or set `ANTIGRAVITY_CLI_PATH`).
 Antigravity pools quota per *group* rather than per model: Gemini models
 share one 5-hour and one weekly window, Claude + GPT models share another.
 Each group is its own item in the settings, so you can list either or both.
+
+### Codex support
+
+Codex has no public API for plan limits either. usagemon reads the Codex
+CLI's own ChatGPT login from `~/.codex/auth.json` (or `$CODEX_HOME`):
+`tokens.access_token` and `tokens.account_id`. It calls
+`GET https://chatgpt.com/backend-api/wham/usage`, the endpoint the Codex CLI
+itself uses for its limits (see `codex-rs/backend-client` in
+[openai/codex](https://github.com/openai/codex)). The primary window
+(5 hours) and secondary window (weekly) become Session and Week; any
+model-specific limits are added in the popup. usagemon never refreshes or
+writes Codex's login: if the token has expired, run `codex` once and it will
+refresh it. This endpoint is undocumented and may change.
 
 ### OpenCode Go support
 
