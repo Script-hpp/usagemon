@@ -24,6 +24,7 @@ PlasmoidItem {
     readonly property string claudeCommand: plasmoid.configuration.claudeCommand || "claude"
     readonly property int warnThreshold: plasmoid.configuration.warnThreshold
     readonly property int criticalThreshold: plasmoid.configuration.criticalThreshold
+    readonly property bool showRemaining: plasmoid.configuration.showRemaining
 
     readonly property string fetchScript: decodeURIComponent(
         Qt.resolvedUrl("usagemon_fetch.py").toString().replace(/^file:\/\//, ""))
@@ -136,6 +137,10 @@ PlasmoidItem {
         if (level >= 2) return Kirigami.Theme.negativeTextColor
         if (level === 1) return Kirigami.Theme.neutralTextColor
         return Kirigami.Theme.positiveTextColor
+    }
+    // The number to display for a limit's used percent: used, or what is left.
+    function shownPercent(percent) {
+        return root.showRemaining ? Math.max(0, 100 - percent) : percent
     }
     function limitColor(percent, severity) {
         return levelColor(limitLevel(percent, severity))
@@ -362,7 +367,9 @@ PlasmoidItem {
                 lines.push(i18n("%1: %2", it.name, it.error.length > 0 ? it.error : "…"))
                 return
             }
-            const parts = it.limits.map(l => i18n("%1 %2%", l.label, l.percent))
+            const parts = it.limits.map(l => root.showRemaining
+                ? i18n("%1 %2% left", l.label, root.shownPercent(l.percent))
+                : i18n("%1 %2%", l.label, l.percent))
             lines.push(i18n("%1: %2", it.name, parts.join(" · ")))
         })
         return lines.join("\n")

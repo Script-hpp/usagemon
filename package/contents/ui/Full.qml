@@ -127,7 +127,8 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.topMargin: index > 0 ? Kirigami.Units.smallSpacing : 0
             label: modelData.label
-            percent: modelData.percent
+            percent: root.shownPercent(modelData.percent)
+            percentSuffix: root.showRemaining ? i18n(" left") : ""
             resets: modelData.resetsAt ? Catalog.formatReset(modelData.resetsAt) : (modelData.resetsText || "")
             resetsAt: modelData.resetsAt || 0
             nowMs: root.nowMs

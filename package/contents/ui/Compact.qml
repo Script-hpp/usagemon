@@ -124,7 +124,7 @@ Item {
                                 color: glance.tint
                             }
                             PlasmaComponents3.Label {
-                                text: glance.modelData.percent + "%"
+                                text: root.shownPercent(glance.modelData.percent) + "%"
                                 color: glance.tint
                                 font.bold: cell.active
                             }

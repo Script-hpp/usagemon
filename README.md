@@ -44,6 +44,9 @@ quota, and OpenCode Go), and for each one, which of its limits the panel shows
   each preceded by its own Breeze icon: a stopwatch for the session limit and
   a week-calendar for the weekly limit (the icons can be turned off). Per item
   you pick which limits appear: 5-hour, week and/or month.
+- **Used or remaining**: show each limit as the share used (`29%`) or the
+  share left (`71%`); pick it under Appearance. Colors, thresholds and
+  notifications always follow the used share.
 - **Severity colors**: the percentages and icons turn from green → yellow → red.
   When the OAuth API is used, this follows the API's own `severity` for each
   limit; otherwise it falls back to configurable warning/critical thresholds.
