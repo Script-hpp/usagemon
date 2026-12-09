@@ -508,6 +508,9 @@ def fetch_antigravity(args):
         data = json.loads(proc.stdout)
     except ValueError:
         msg = (proc.stderr.strip() or proc.stdout.strip()).splitlines()
+        # agy releases from before the `usage` subcommand reject it as an argument.
+        if msg and "unexpected argument" in msg[0] and "usage" in msg[0]:
+            raise FetchError("agy is too old for usage reporting; update the Antigravity CLI (agy)")
         raise FetchError("agy usage failed: %s" % (msg[0][:200] if msg else "exit %d" % proc.returncode))
     if not isinstance(data, dict):
         raise FetchError("Unexpected agy usage output")
