@@ -8,6 +8,7 @@ ColumnLayout {
 
     property string label: ""
     property int percent: 0
+    property string percentSuffix: ""
     property string resets: ""
     property double resetsAt: 0   // epoch ms; 0 = unknown (no live countdown)
     property double nowMs: 0
@@ -80,7 +81,7 @@ ColumnLayout {
         }
 
         PlasmaComponents3.Label {
-            text: bar.percent + "%"
+            text: bar.percent + "%" + bar.percentSuffix
             font.bold: true
             color: bar.accentColor
         }

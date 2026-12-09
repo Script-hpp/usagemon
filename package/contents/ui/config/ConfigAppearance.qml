@@ -6,6 +6,7 @@ import org.kde.kcmutils as KCM
 
 KCM.SimpleKCM {
     property alias cfg_widePopup: widePopupCheck.checked
+    property alias cfg_showRemaining: showRemainingCombo.remaining
     property alias cfg_showPanelIcon: showPanelIconCheck.checked
     property alias cfg_showPopupIcon: showPopupIconCheck.checked
     property alias cfg_panelWindowIcons: panelWindowIconsCheck.checked
@@ -15,6 +16,24 @@ KCM.SimpleKCM {
     property alias cfg_notifyThreshold: notifyThresholdSpin.value
 
     Kirigami.FormLayout {
+        QQC2.ComboBox {
+            id: showRemainingCombo
+            // Stored as a bool; the combo just names both choices.
+            property bool remaining: false
+            Kirigami.FormData.label: i18n("Show percentages as:")
+            model: [i18n("Used"), i18n("Remaining")]
+            currentIndex: remaining ? 1 : 0
+            onActivated: index => { remaining = index === 1 }
+        }
+
+        QQC2.Label {
+            text: i18n("Colors, thresholds and notifications always refer to the used share.")
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            wrapMode: Text.WordWrap
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+        }
+
         QQC2.CheckBox {
             id: widePopupCheck
             Kirigami.FormData.label: i18n("Popup:")
