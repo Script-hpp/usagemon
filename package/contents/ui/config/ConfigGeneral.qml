@@ -12,6 +12,7 @@ KCM.SimpleKCM {
     property var cfg_enabledItems: []
     property var cfg_panelLimits: []
     property int cfg_agentService: 0   // legacy, only used to migrate
+    property alias cfg_autoCompact: autoCompactCheck.checked
     property alias cfg_claudeCommand: claudeCommandField.text
     property alias cfg_pollIntervalSeconds: pollIntervalSpin.value
     property alias cfg_dataSourceMode: sourceCombo.currentIndex
@@ -82,6 +83,8 @@ KCM.SimpleKCM {
                     Layout.row: index
                     Layout.column: 1
                     visible: page.selected.indexOf(modelData.id) !== -1
+                    // Auto compact picks the limits itself.
+                    enabled: !autoCompactCheck.checked
                     spacing: Kirigami.Units.smallSpacing
 
                     Repeater {
@@ -106,13 +109,22 @@ KCM.SimpleKCM {
             }
         }
 
+        QQC2.CheckBox {
+            id: autoCompactCheck
+            Kirigami.FormData.label: i18n("Auto compact:")
+            text: i18n("Only show the 5-hour limit of the active item")
+            QQC2.ToolTip.text: i18n("The panel shows the 5-hour and week limits of the active (bold) item, and only the week limit of all others")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        }
+
         QQC2.Label {
             Kirigami.FormData.label: ""
             Layout.maximumWidth: Kirigami.Units.gridUnit * 20
             wrapMode: Text.WordWrap
             opacity: 0.7
             font: Kirigami.Theme.smallFont
-            text: i18n("The ticks on the right pick which limits the panel shows for that item; the popup always shows all of them. Each tool's existing login is reused, and its token is sent only to that tool's own usage endpoint. Codex must be signed in with ChatGPT; OpenCode needs an OpenCode Go key with usage:read (connected in opencode, or OPENCODE_GO_API_KEY).")
+            text: i18n("The ticks on the right pick which limits the panel shows for that item (not used with auto compact); the popup always shows all of them. Each tool's existing login is reused, and its token is sent only to that tool's own usage endpoint. Codex must be signed in with ChatGPT; OpenCode needs an OpenCode Go key with usage:read (connected in opencode, or OPENCODE_GO_API_KEY).")
         }
 
         Item { Kirigami.FormData.isSection: true }

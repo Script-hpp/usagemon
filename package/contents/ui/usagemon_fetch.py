@@ -19,7 +19,8 @@ Every service is reduced to the same shape, so the widget has one code path:
           "plan": "",         # subscription plan, when the service reports one
           "limits": [
             {"label": "Session", "kind": "session", "percent": 2,
-             "resetsAt": 1765033199000, "resetsText": "", "severity": "normal"}
+             "resetsAt": 1765033199000, "resetsText": "", "severity": "normal",
+             "windowMs": 18000000}
           ]
         }
       ]
@@ -27,6 +28,7 @@ Every service is reduced to the same shape, so the widget has one code path:
 
 kind is "session" (5-hour window), "week", "month" or "other". resetsAt is epoch ms
 (0 = unknown); resetsText is only set when no timestamp is known (CLI source).
+windowMs is how long the limit's window lasts (0 = unknown).
 
 Privacy: access tokens are read from each tool's own local login and sent
 only to that tool's own usage endpoint (api.anthropic.com, api.cline.bot,
@@ -91,9 +93,16 @@ def pct(value):
         return None
 
 
-def limit(label, kind, percent, resets_at=0, severity="", resets_text=""):
+SESSION_MS = 5 * 3600 * 1000
+WEEK_MS = 7 * 24 * 3600 * 1000
+
+
+def limit(label, kind, percent, resets_at=0, severity="", resets_text="", window_ms=0):
+    # Months vary in length, so they stay 0 unless the service says.
+    window_ms = window_ms or {"session": SESSION_MS, "week": WEEK_MS}.get(kind, 0)
     return {"label": label, "kind": kind, "percent": percent,
-            "resetsAt": resets_at, "resetsText": resets_text, "severity": severity}
+            "resetsAt": resets_at, "resetsText": resets_text, "severity": severity,
+            "windowMs": window_ms}
 
 
 def http_json(url, headers, method="GET", data=None):
@@ -321,7 +330,8 @@ def claude_api_request():
             scope = l.get("scope") or {}
             model = (scope.get("model") or {}) if isinstance(scope, dict) else {}
             name = model.get("display_name") if isinstance(model, dict) else None
-            limits.append(limit("Week (%s)" % (name or kind or "scoped"), "other", p, at, sev))
+            limits.append(limit("Week (%s)" % (name or kind or "scoped"), "other", p, at, sev,
+                                window_ms=WEEK_MS))
     if not limits and isinstance(data, dict):
         # Older/alternative shape: top-level windows with "utilization".
         for key, label, kind in (("five_hour", "Session", "session"), ("seven_day", "Week", "week"),
@@ -330,7 +340,8 @@ def claude_api_request():
             w = data.get(key)
             p = pct(w.get("utilization")) if isinstance(w, dict) else None
             if p is not None:
-                limits.append(limit(label, kind, p, iso_to_ms(w.get("resets_at"))))
+                limits.append(limit(label, kind, p, iso_to_ms(w.get("resets_at")),
+                                    window_ms=SESSION_MS if key == "five_hour" else WEEK_MS))
     if not limits:
         raise FetchError("No usable limits in Claude usage API response")
     return limits
@@ -378,7 +389,8 @@ def claude_cli(command):
         elif label in ("week (all models)", "week"):
             limits.append(limit("Week", "week", p, at, resets_text=text))
         else:
-            limits.append(limit(label[:1].upper() + label[1:], "other", p, at, resets_text=text))
+            limits.append(limit(label[:1].upper() + label[1:], "other", p, at, resets_text=text,
+                                window_ms=WEEK_MS if label.startswith("week") else 0))
     if not limits:
         out = (proc.stdout.strip() or proc.stderr.strip()).splitlines()
         if re.search(r"rate.?limit|too many requests", proc.stdout + proc.stderr, re.I):
@@ -684,7 +696,7 @@ def codex_limits(rate_limit, prefix=""):
         at = int(reset_at * 1000) if reset_at > 0 else int((time.time() + after) * 1000) if after > 0 else 0
         if prefix:
             kind, label = "other", "%s %s" % (prefix, label.lower())
-        out.append(limit(label, kind, p, at))
+        out.append(limit(label, kind, p, at, window_ms=int(secs * 1000)))
     return out
 
 

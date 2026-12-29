@@ -25,6 +25,7 @@ PlasmoidItem {
     readonly property int warnThreshold: plasmoid.configuration.warnThreshold
     readonly property int criticalThreshold: plasmoid.configuration.criticalThreshold
     readonly property bool showRemaining: plasmoid.configuration.showRemaining
+    readonly property bool autoCompact: plasmoid.configuration.autoCompact
 
     readonly property string fetchScript: decodeURIComponent(
         Qt.resolvedUrl("usagemon_fetch.py").toString().replace(/^file:\/\//, ""))
@@ -70,15 +71,21 @@ PlasmoidItem {
             const data = root.itemData[id] || null
             const st = root.svcState[meta.service] || {}
             const limits = data ? data.limits : []
-            const kinds = Catalog.panelKinds(root.panelLimitMap, id)
             // The panel shows the picked kinds in the picked order; if the
             // service reports none of them (e.g. a plan with only a weekly
             // window), it falls back to the most useful one there is.
-            let panel = []
-            kinds.forEach(k => { const l = limits.find(x => x.kind === k); if (l) panel.push(l) })
-            if (panel.length === 0 && limits.length > 0) panel = [root.glanceLimit({ limits: limits })]
+            const pick = kinds => {
+                let panel = []
+                kinds.forEach(k => { const l = limits.find(x => x.kind === k); if (l) panel.push(l) })
+                if (panel.length === 0 && limits.length > 0) panel = [root.glanceLimit({ limits: limits })]
+                return panel
+            }
+            const panel = pick(root.autoCompact ? ["session", "week"]
+                                                : Catalog.panelKinds(root.panelLimitMap, id))
             out.push({
                 panelLimits: panel,
+                // What the panel shows while another item is the active one.
+                inactiveLimits: root.autoCompact ? pick(["week"]) : panel,
                 id: id,
                 name: meta.name,
                 shortName: meta.shortName,

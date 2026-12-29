@@ -132,6 +132,8 @@ ColumnLayout {
             resets: modelData.resetsAt ? Catalog.formatReset(modelData.resetsAt) : (modelData.resetsText || "")
             resetsAt: modelData.resetsAt || 0
             nowMs: root.nowMs
+            windowMs: plasmoid.configuration.showTimeMarker ? (modelData.windowMs || 0) : 0
+            markRemaining: root.showRemaining
             fullResets: full.wide
             accentColor: root.limitColor(modelData.percent, modelData.severity)
         }

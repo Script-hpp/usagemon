@@ -12,6 +12,8 @@ ColumnLayout {
     property string resets: ""
     property double resetsAt: 0   // epoch ms; 0 = unknown (no live countdown)
     property double nowMs: 0
+    property double windowMs: 0       // length of the limit's window; 0 = no time mark
+    property bool markRemaining: false   // the bar shows what is left, so the mark does too
     property bool fullResets: false
     property color accentColor: Kirigami.Theme.positiveTextColor
 
@@ -32,6 +34,15 @@ ColumnLayout {
         if (d > 0) return i18n("%1d %2h", d, h)
         if (h > 0) return i18n("%1h %2m", h, mins)
         return i18n("%1m", mins)
+    }
+
+    // Where the time mark goes (0..1): the share of the window that has passed,
+    // or that is left when the bar shows remaining usage. -1 = no mark.
+    readonly property real timeShare: {
+        const left = resetsAt - (nowMs > 0 ? nowMs : Date.now())
+        if (windowMs <= 0 || resetsAt <= 0 || left <= 0) return -1
+        const leftShare = Math.min(1, left / windowMs)
+        return markRemaining ? leftShare : 1 - leftShare
     }
 
     // Narrow popup: just the live countdown (short, never truncated).
@@ -111,6 +122,24 @@ ColumnLayout {
 
             Behavior on width {
                 NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+            }
+        }
+
+        // Time mark: a line slightly taller than the bar, with a thin edge in
+        // the background color so it stands out from the fill.
+        Rectangle {
+            visible: bar.timeShare >= 0
+            x: Math.round((track.width - width) * bar.timeShare)
+            y: -2
+            width: 4
+            height: track.height + 4
+            color: Kirigami.Theme.backgroundColor
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 2
+                height: parent.height
+                color: Kirigami.Theme.textColor
             }
         }
     }
