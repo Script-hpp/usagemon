@@ -176,7 +176,7 @@ def pretty_model(raw):
     if raw == "default":
         return "Default"
     name = raw.rsplit("/", 1)[-1]
-    # OpenAI ids: "gpt-5.5-codex" -> "GPT-5.5-Codex", "o4-mini" -> "o4-mini".
+    # OpenAI ids: "gpt-6.2-sol" -> "GPT-6.2-Sol", "o4-mini" -> "o4-mini".
     if re.match(r"^gpt-", name, re.I):
         return "-".join(p.upper() if p.lower() == "gpt" else p[:1].upper() + p[1:] for p in name.split("-"))
     if re.match(r"^o\d", name):  # OpenAI o-series stay lowercase
