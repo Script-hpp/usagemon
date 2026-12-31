@@ -26,6 +26,11 @@
         <entry name="panelLimits" type="StringList">
             <default></default>
         </entry>
+        <!-- With several items, the panel shows session + week for the active
+             item and only the week for the others; overrides panelLimits. -->
+        <entry name="autoCompact" type="Bool">
+            <default>false</default>
+        </entry>
         <entry name="panelWindowIcons" type="Bool">
             <default>true</default>
         </entry>
@@ -53,6 +58,10 @@
         </entry>
         <entry name="widePopup" type="Bool">
             <default>false</default>
+        </entry>
+        <!-- Mark on each popup bar: how much of the limit's window has passed. -->
+        <entry name="showTimeMarker" type="Bool">
+            <default>true</default>
         </entry>
         <entry name="showPanelIcon" type="Bool">
             <default>true</default>

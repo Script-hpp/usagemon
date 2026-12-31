@@ -44,6 +44,9 @@ quota, and OpenCode Go), and for each one, which of its limits the panel shows
   each preceded by its own Breeze icon: a stopwatch for the session limit and
   a week-calendar for the weekly limit (the icons can be turned off). Per item
   you pick which limits appear: 5-hour, week and/or month.
+- **Auto compact**: with several items, show the 5-hour and weekly limits only
+  for the active (bold) one and just the weekly limit for the others. The
+  widget keeps the same width whichever item is active.
 - **Used or remaining**: show each limit as the share used (`29%`) or the
   share left (`71%`); pick it under Appearance. Colors, thresholds and
   notifications always follow the used share.
@@ -54,6 +57,9 @@ quota, and OpenCode Go), and for each one, which of its limits the panel shows
   such as a per-model weekly limit) with a live reset countdown
   (e.g. `resets in 2h 14m`). Enable **Wider layout** to also show the absolute
   time (`resets in 2h 14m · Jul 11, 5:59pm`).
+- **Time mark**: a line on each session and weekly bar shows how much of the
+  window has passed. Usage behind the line means you're on pace; usage past it
+  means the limit may run out before it resets.
 - **Notifications**: optional desktop notification when a limit crosses a
   configurable threshold (default 90%).
 - **Active model**: reads your configured model from `~/.claude/settings.json`
@@ -120,6 +126,7 @@ Right-click the widget → **Configure usagemon…**. **General** holds what to 
 | --- | --- | --- |
 | Show usage for | Claude Code | Tick any of `Claude Code`, `Codex`, `Cline`, `Antigravity · Gemini`, `Antigravity · Claude + GPT`, `OpenCode Go` (at least one). Settings from before 1.1 are carried over |
 | Panel limits (next to each item) | 5-hour + Week | Which of that item's limits the panel shows: `5-hour`, `Week`, and (Cline, OpenCode) `Month`, at least one. The popup always shows every limit. If a plan doesn't have the picked window (e.g. a Codex free plan has only a weekly one), the panel shows what there is |
+| Auto compact | off | The panel shows 5-hour + week for the active (bold) item and only the week for the others. Overrides the panel limits above, which are grayed out meanwhile |
 | Claude Code source | Automatic | `Automatic` (OAuth API, then CLI), `OAuth API only`, or `CLI only` *(Claude Code only)* |
 | Claude command | `claude` | Path/name of the `claude` binary (used by the CLI source). `~/.local/bin` is added to `PATH` automatically, so the native installer location works out of the box |
 | Poll interval (seconds) | `120` | How often to refresh (min 60; the source is rate-limited) |
@@ -128,6 +135,7 @@ Right-click the widget → **Configure usagemon…**. **General** holds what to 
 | Critical threshold (%) | `90` | Usage at which the readout turns red (when no API severity) |
 | Notifications | on | Notify when a limit is high |
 | Notify threshold (%) | `90` | Usage at which a notification fires |
+| Mark the time until reset | on | Draw the time mark on the popup's bars (session and weekly limits). When showing remaining percentages, it marks the time left instead |
 | Wider layout | off | Widen the popup and add the absolute reset time next to the countdown |
 
 ## How it works

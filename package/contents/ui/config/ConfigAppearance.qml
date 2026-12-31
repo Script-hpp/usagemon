@@ -7,6 +7,7 @@ import org.kde.kcmutils as KCM
 KCM.SimpleKCM {
     property alias cfg_widePopup: widePopupCheck.checked
     property alias cfg_showRemaining: showRemainingCombo.remaining
+    property alias cfg_showTimeMarker: showTimeMarkerCheck.checked
     property alias cfg_showPanelIcon: showPanelIconCheck.checked
     property alias cfg_showPopupIcon: showPopupIconCheck.checked
     property alias cfg_panelWindowIcons: panelWindowIconsCheck.checked
@@ -38,6 +39,14 @@ KCM.SimpleKCM {
             id: widePopupCheck
             Kirigami.FormData.label: i18n("Popup:")
             text: i18n("Wider layout (show full reset time)")
+        }
+
+        QQC2.CheckBox {
+            id: showTimeMarkerCheck
+            text: i18n("Mark the time until reset on the bars")
+            QQC2.ToolTip.text: i18n("A line on each bar shows how much of the limit's time window has passed (or is left, when showing remaining percentages), to compare with your usage")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
         }
 
         QQC2.CheckBox {
